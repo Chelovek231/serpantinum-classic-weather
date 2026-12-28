@@ -1,0 +1,29 @@
+{
+  "name": "Classic Weather",
+  "description": "Restores the classic orbital weather & calendar popup from older Serpantinum versions",
+  "bar_name": "Classic Weather",
+  "set_replace_builtin": "Replace built-in weather popup",
+  "set_replace_builtin_desc": "Open this popup when clicking the built-in bar clock or weather module, or toggling calendar",
+  "set_show_bar_icon": "Show weather icon on bar",
+  "set_animate_orbit": "Orbit & ambient animations",
+  "set_animate_orbit_desc": "Enable 3D tilt, ambient glow, and orbital motion in the popup",
+  "loading": "Loading...",
+  "offline": "Offline",
+  "no_weather": "No weather data",
+  "feels_like_tip": "Feels like",
+  "weather": {
+    "wind": "Wind",
+    "humid": "Humid",
+    "rain": "Rain",
+    "feels": "Feels"
+  },
+  "days": {
+    "mo": "Mo",
+    "tu": "Tu",
+    "we": "We",
+    "th": "Th",
+    "fr": "Fr",
+    "sa": "Sa",
+    "su": "Su"
+  }
+}

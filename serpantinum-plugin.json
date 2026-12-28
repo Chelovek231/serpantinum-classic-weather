@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "chelovek231.classic-weather",
+  "name": "@name",
+  "version": "1.0.0",
+  "description": "@description",
+  "authors": [
+    "Chelovek231"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/Chelovek231/serpantinum-classic-weather",
+  "tags": [
+    "weather",
+    "calendar",
+    "clock",
+    "orbit",
+    "classic"
+  ],
+  "serpantinum": ">=2.8.0",
+  "api": 1,
+  "icon": "󰖕",
+  "i18n": "i18n",
+  "permissions": [
+    "weather",
+    "location"
+  ],
+  "main": "Main.qml",
+  "contributes": {
+    "barModules": [
+      {
+        "id": "weather",
+        "name": "@bar_name",
+        "icon": "󰖕",
+        "face": "BarWeather.qml"
+      }
+    ],
+    "popups": [
+      {
+        "id": "weather",
+        "file": "WeatherPopup.qml",
+        "width": 1360,
+        "height": 510,
+        "anchor": "bar"
+      }
+    ],
+    "menuItems": [
+      {
+        "id": "weather",
+        "name": "@name",
+        "icon": "󰖕",
+        "action": {
+          "ipc": "toggle"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "key": "replaceBuiltin",
+        "type": "switch",
+        "label": "@set_replace_builtin",
+        "description": "@set_replace_builtin_desc",
+        "default": true
+      },
+      {
+        "key": "showBarIcon",
+        "type": "switch",
+        "label": "@set_show_bar_icon",
+        "default": true
+      },
+      {
+        "key": "animateOrbit",
+        "type": "switch",
+        "label": "@set_animate_orbit",
+        "description": "@set_animate_orbit_desc",
+        "default": true
+      }
+    ]
+  }
+}
