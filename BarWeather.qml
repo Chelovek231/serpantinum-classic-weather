@@ -8,19 +8,22 @@ BarFace {
 
     readonly property var main: plugin ? plugin.main : null
     readonly property var theme: plugin ? plugin.theme : Shell.ThemeBackend
-    readonly property var weatherApi: plugin ? plugin.weather : null
+    readonly property bool hasWeatherPerm: plugin ? plugin.permissions.has("weather") : false
+    readonly property var weatherApi: (hasWeatherPerm && plugin) ? plugin.weather : null
     readonly property var weatherData: weatherApi ? weatherApi.data : null
 
-    readonly property bool isWeatherLoading: !isPreview && (Shell.Weather.isLoading || (weatherApi ? !weatherApi.ready : !Shell.Weather.isReady))
+    readonly property bool isWeatherLoading: !isPreview && hasWeatherPerm && (Shell.Weather.isLoading || (weatherApi ? !weatherApi.ready : false))
     readonly property bool showIcon: main ? main.showBarIcon : true
 
     readonly property string weatherIcon: {
         if (isPreview) return "󰖕";
+        if (!hasWeatherPerm) return "󰖐";
         return weatherApi ? weatherApi.icon : "";
     }
 
     readonly property string weatherTemp: {
         if (isPreview) return isVertical ? "22°" : "22°C";
+        if (!hasWeatherPerm) return "--°";
         let formatted = weatherApi ? weatherApi.temperature : "--°";
         if (!isVertical) return formatted;
         let raw = (weatherData && weatherData.current_temp !== undefined && weatherData.current_temp !== "") ? String(weatherData.current_temp) : formatted;
@@ -41,15 +44,17 @@ BarFace {
     padding: isVertical ? root.s(isCompact ? 10 : 12) : root.s(isCompact ? 12 : 14)
 
     tooltip: {
-        if (isPreview || isWeatherLoading || !weatherData) return "";
-        if (weatherData.offline === true) return plugin.t("offline", "Offline");
+        if (isPreview || isWeatherLoading) return "";
+        if (!hasWeatherPerm) return plugin ? plugin.t("no_weather", "No weather data") : "No weather data";
+        if (!weatherData) return "";
+        if (weatherData.offline === true) return plugin ? plugin.t("offline", "Offline") : "Offline";
         let parts = [];
         let city = (plugin && plugin.location && plugin.location.city) ? plugin.location.city : (weatherData.city || "");
         if (city !== "") parts.push(city);
         let desc = (weatherData.forecast && weatherData.forecast[0] && weatherData.forecast[0].desc) ? weatherData.forecast[0].desc : (weatherApi ? weatherApi.condition : "");
         if (desc !== "") parts.push(desc);
         let feels = (weatherData.forecast && weatherData.forecast[0] && weatherData.forecast[0].feels_like !== undefined) ? weatherData.forecast[0].feels_like : "";
-        if (feels !== "") parts.push(plugin.t("feels_like_tip", "Feels like") + " " + feels + "°");
+        if (feels !== "") parts.push((plugin ? plugin.t("feels_like_tip", "Feels like") : "Feels like") + " " + feels + "°");
         return parts.join(" · ");
     }
 
@@ -59,7 +64,7 @@ BarFace {
     }
 
     onRightClicked: {
-        if (!isPreview && main) main.refreshWeather(true);
+        if (!isPreview && hasWeatherPerm && main) main.refreshWeather(true);
     }
 
     AxisFlow {

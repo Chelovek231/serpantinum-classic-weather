@@ -260,11 +260,12 @@ Popup {
         }
     }
 
-    readonly property var weatherData: (ctx && ctx.weather && ctx.weather.data) ? ctx.weather.data : null
+    readonly property bool hasWeatherPerm: ctx ? ctx.permissions.has("weather") : false
+    readonly property var weatherData: (hasWeatherPerm && ctx && ctx.weather && ctx.weather.data) ? ctx.weather.data : null
     readonly property var forecastList: (weatherData && Array.isArray(weatherData.forecast)) ? weatherData.forecast : []
     readonly property bool isOffline: Boolean(weatherData && weatherData.offline === true)
-    readonly property string unitSym: (weatherData && weatherData.unit_sym) ? String(weatherData.unit_sym) : (Shell.Weather.unitSym || "°C")
-    readonly property string weatherUnit: (weatherData && weatherData.unit) ? String(weatherData.unit) : (Shell.Weather.unit || "metric")
+    readonly property string unitSym: (weatherData && weatherData.unit_sym) ? String(weatherData.unit_sym) : "°C"
+    readonly property string weatherUnit: (weatherData && weatherData.unit) ? String(weatherData.unit) : "metric"
     readonly property string cityName: {
         if (ctx && ctx.location && ctx.location.city && ctx.location.city !== "") {
             return String(ctx.location.city);
@@ -877,6 +878,7 @@ Popup {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.bottomMargin: window.s(14)
+                        layoutDirection: Shell.I18n.layoutDirection
 
                         IconButton {
                             Layout.preferredWidth: window.s(28)
@@ -898,7 +900,7 @@ Popup {
                             Layout.preferredHeight: window.s(28)
                             size: window.s(28)
                             cornerRadius: window.s(8)
-                            buttonIcon: ""
+                            buttonIcon: Shell.I18n.rtl ? "" : ""
                             iconFontSize: window.s(14)
                             accentColor: window.surface0
                             textColor: window.text
@@ -925,7 +927,7 @@ Popup {
                             Layout.preferredHeight: window.s(28)
                             size: window.s(28)
                             cornerRadius: window.s(8)
-                            buttonIcon: ""
+                            buttonIcon: Shell.I18n.rtl ? "" : ""
                             iconFontSize: window.s(14)
                             accentColor: window.surface0
                             textColor: window.text
@@ -936,6 +938,7 @@ Popup {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.bottomMargin: window.s(4)
+                        layoutDirection: Shell.I18n.layoutDirection
 
                         Repeater {
                             model: [
@@ -966,6 +969,7 @@ Popup {
                         columns: 7
                         rowSpacing: window.s(2)
                         columnSpacing: window.s(3)
+                        layoutDirection: Shell.I18n.layoutDirection
 
                         opacity: window.calendarContentOpacity
                         transform: Translate { x: window.calendarContentOffset }
@@ -1025,13 +1029,14 @@ Popup {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignRight | Qt.AlignTop
                         spacing: window.s(14)
+                        layoutDirection: Shell.I18n.layoutDirection
 
                         IconButton {
                             Layout.preferredWidth: window.s(28)
                             Layout.preferredHeight: window.s(28)
                             size: window.s(28)
                             cornerRadius: window.s(8)
-                            buttonIcon: ""
+                            buttonIcon: Shell.I18n.rtl ? "" : ""
                             iconFontSize: window.s(12)
                             accentColor: window.surface0
                             textColor: isHoveredOrHighlighted ? window.textAccent : window.overlay1
@@ -1043,6 +1048,7 @@ Popup {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: {
+                                if (!window.hasWeatherPerm) return window.tr("no_weather", "No weather data").toUpperCase();
                                 if (window.isOffline) return window.tr("offline", "Offline").toUpperCase();
                                 if (window.activeForecast && window.activeForecast.day_full) return String(window.activeForecast.day_full).toUpperCase();
                                 return window.tr("loading", "Loading...").toUpperCase();
@@ -1060,7 +1066,7 @@ Popup {
                             Layout.preferredHeight: window.s(28)
                             size: window.s(28)
                             cornerRadius: window.s(8)
-                            buttonIcon: ""
+                            buttonIcon: Shell.I18n.rtl ? "" : ""
                             iconFontSize: window.s(12)
                             accentColor: window.surface0
                             textColor: isHoveredOrHighlighted ? window.textAccent : window.overlay1

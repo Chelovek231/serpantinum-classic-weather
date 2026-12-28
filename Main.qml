@@ -49,11 +49,11 @@ PluginMain {
         if (mw.targetActive === "calendar" || mw.currentActive === "calendar") {
             mw.switchWidget("hidden", "");
         }
-        if (mw.widgetCache && mw.widgetCache["calendar"]) {
-            let item = mw.widgetCache["calendar"];
-            delete mw.widgetCache["calendar"];
-            item.visible = false;
-            item.destroy();
+        // Only evict through masterWindow.evictWidgetCache() so StackView clears currentItem before destroying
+        if (!mw.isVisible && !mw.isClosing && mw.currentActive === "hidden" && mw.targetActive === "hidden") {
+            if (typeof mw.evictWidgetCache === "function") {
+                mw.evictWidgetCache();
+            }
         }
         if (mw.componentCache && mw.componentCache["calendar"]) {
             delete mw.componentCache["calendar"];
@@ -119,13 +119,19 @@ PluginMain {
     }
 
     function _restoreSurfacePatch() {
-        if (!root.surfacePatched) return;
-        root._dropMasterCalendarCache();
-        let surfaces = root._ensureRegistry();
-        if (surfaces && root._origCalendarSurface) {
-            surfaces["calendar"] = root._origCalendarSurface;
+        rewarmTimer.stop();
+        if (root.surfacePatched) {
+            root._dropMasterCalendarCache();
+            let surfaces = root._ensureRegistry();
+            if (surfaces && root._origCalendarSurface) {
+                surfaces["calendar"] = root._origCalendarSurface;
+            }
+            root.surfacePatched = false;
         }
-        root.surfacePatched = false;
+        if (root._registryHolder) {
+            root._registryHolder.destroy();
+            root._registryHolder = null;
+        }
     }
 
     function _syncReplacement() {
@@ -216,6 +222,7 @@ PluginMain {
     }
 
     function refreshWeather(force) {
+        if (!plugin || !plugin.permissions.has("weather")) return;
         if (Shell.Weather && typeof Shell.Weather.refresh === "function") {
             Shell.Weather.refresh(Boolean(force));
         }
