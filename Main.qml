@@ -63,12 +63,44 @@ PluginMain {
     function _preloadCalendarInMaster() {
         let mw = Shell.ShellRouter ? Shell.ShellRouter.masterWindow : null;
         if (!mw || !root.surfacePatched) return;
+        if (mw.isVisible || mw.isClosing || mw.targetActive !== "hidden") return;
         let surfaces = root._ensureRegistry();
         if (!surfaces || !surfaces["calendar"]) return;
         try {
             mw.ensureWidgetItem("calendar", surfaces["calendar"]);
         } catch (e) {
             if (plugin) plugin.log.warn("Preload failed: " + e);
+        }
+    }
+
+    function _fitSurfaceSize(scr) {
+        let target = _resolveScreen(scr);
+        let mw = Shell.ShellRouter ? Shell.ShellRouter.masterWindow : null;
+        let uiScale = (mw && mw.globalUiScale > 0) ? mw.globalUiScale : 1.0;
+        let scrW = (target && target.width > 0) ? target.width : ((mw && mw.width > 0) ? mw.width : 1920);
+        let scrH = (target && target.height > 0) ? target.height : ((mw && mw.height > 0) ? mw.height : 1080);
+        let maxW = Math.max(640, (scrW - Math.round(32 * uiScale)) / uiScale);
+        let maxH = Math.max(260, (scrH - Math.round(80 * uiScale)) / uiScale);
+        let ratio = Math.max(0.5, Math.min(1.0, maxW / 1360, maxH / 510));
+        return {
+            w: Math.round(1360 * ratio),
+            h: Math.round(510 * ratio)
+        };
+    }
+
+    function _updateSurfaceSizes(scr) {
+        if (!plugin) return;
+        let surfaces = root._ensureRegistry();
+        if (!surfaces) return;
+        let dim = _fitSurfaceSize(scr);
+        let myKey = "p:" + plugin.id + "/weather";
+        if (surfaces[myKey]) {
+            surfaces[myKey].w = dim.w;
+            surfaces[myKey].h = dim.h;
+        }
+        if (root.surfacePatched && surfaces["calendar"] && surfaces["calendar"]._classicWeather) {
+            surfaces["calendar"].w = dim.w;
+            surfaces["calendar"].h = dim.h;
         }
     }
 
@@ -91,6 +123,7 @@ PluginMain {
 
         root._dropMasterCalendarCache();
 
+        let dim = _fitSurfaceSize(null);
         surfaces["calendar"] = {
             id: "calendar",
             aliases: ["dashboard"],
@@ -100,8 +133,8 @@ PluginMain {
             draggable: false,
             preservePosition: false,
             exclusiveGroup: "popover",
-            w: 1360,
-            h: 510,
+            w: dim.w,
+            h: dim.h,
             pos: {
                 "top": { anchor: "top-center", mt: 52 },
                 "bottom": { anchor: "bottom-center", mb: 52 },
@@ -112,6 +145,7 @@ PluginMain {
         };
 
         root.surfacePatched = true;
+        root._updateSurfaceSizes(null);
         if (Shell.DashboardController && Shell.DashboardController.isVisible) {
             Shell.DashboardController.hide();
         }
@@ -139,6 +173,7 @@ PluginMain {
             root._applySurfacePatch();
         } else {
             root._restoreSurfacePatch();
+            root._updateSurfaceSizes(null);
         }
     }
 
@@ -158,9 +193,20 @@ PluginMain {
 
     Connections {
         target: Shell.ShellRouter ? Shell.ShellRouter.masterWindow : null
-        enabled: root.surfacePatched
+
+        function _syncMwSize() {
+            let mw = Shell.ShellRouter ? Shell.ShellRouter.masterWindow : null;
+            root._updateSurfaceSizes(mw ? mw.screen : null);
+        }
+
+        function onScreenChanged() { _syncMwSize(); }
+        function onWidthChanged() { _syncMwSize(); }
+        function onHeightChanged() { _syncMwSize(); }
+        function onGlobalUiScaleChanged() { _syncMwSize(); }
+        function onTargetActiveChanged() { _syncMwSize(); }
 
         function onWidgetCacheChanged() {
+            if (!root.surfacePatched) return;
             let mw = Shell.ShellRouter ? Shell.ShellRouter.masterWindow : null;
             if (mw && !mw.isVisible && mw.currentActive === "hidden" && mw.widgetCache && !mw.widgetCache["calendar"]) {
                 rewarmTimer.restart();
@@ -170,7 +216,7 @@ PluginMain {
 
     Timer {
         id: rewarmTimer
-        interval: 250
+        interval: 600
         repeat: false
         onTriggered: root._preloadCalendarInMaster()
     }
@@ -196,6 +242,7 @@ PluginMain {
 
     function openCentered(scr) {
         if (!plugin) return;
+        root._updateSurfaceSizes(scr);
         if (root.surfacePatched && Shell.ShellRouter) {
             Shell.ShellRouter.open("calendar", "", scr || null);
             return;
@@ -214,6 +261,7 @@ PluginMain {
 
     function toggleCentered(scr) {
         if (!plugin) return;
+        root._updateSurfaceSizes(scr);
         if (root.surfacePatched && Shell.ShellRouter) {
             Shell.ShellRouter.toggle("calendar", "", scr || null);
             return;

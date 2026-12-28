@@ -14,8 +14,20 @@ Restores the classic orbital weather & calendar popup from older Serpantinum ver
 - **Classic Bar Module**: Optional bar weather pill matching the classic design (left-click opens popup, right-click refreshes weather)
 - **IPC Commands**: `toggle`, `open`, `close`, `refresh`
 
-## Installation (local link)
+## Installation
+
+Install from the Serpantinum Marketplace, or via CLI:
 
 ```bash
-serpantinum-core plugins link /home/chelovek/serpantinum-classic-weather
+serpantinum plugin install chelovek231.classic-weather
 ```
+
+For local development:
+
+```bash
+serpantinum plugin link <folder>
+```
+
+## Attribution & License
+
+The orbital calendar and weather popup in `WeatherPopup.qml` is adapted from [Serpantinum](https://github.com/ilyamiro/serpantinum)'s classic calendar popup. This plugin is licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** — see [LICENSE](LICENSE).

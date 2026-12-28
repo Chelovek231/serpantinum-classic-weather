@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Controls
 import qs as Shell
@@ -11,9 +12,25 @@ Popup {
 
     readonly property var ctx: plugin ? plugin : Shell.PluginManager.contextFor("chelovek231.classic-weather")
 
-    function s(val) {
-        return ctx ? ctx.s(val) : Shell.Scaler.s(val);
+    readonly property real baseScale: ctx ? ctx.s(1) : Shell.Scaler.s(1)
+    readonly property var activeScreen: {
+        let mw = Shell.ShellRouter ? Shell.ShellRouter.masterWindow : null;
+        return (mw && mw.screen) ? mw.screen : null;
     }
+    readonly property real screenW: (activeScreen && activeScreen.width > 0) ? activeScreen.width : (Screen.width > 0 ? Screen.width : 1920)
+    readonly property real screenH: (activeScreen && activeScreen.height > 0) ? activeScreen.height : (Screen.height > 0 ? Screen.height : 1080)
+    readonly property real fitScale: {
+        let bs = baseScale > 0 ? baseScale : 1.0;
+        let maxW = Math.max(640 * bs, screenW - 32 * bs);
+        let maxH = Math.max(260 * bs, screenH - 80 * bs);
+        return Math.max(0.5, Math.min(1.0, maxW / (1360 * bs), maxH / (510 * bs)));
+    }
+
+    function s(val) {
+        return val * baseScale * fitScale;
+    }
+
+    onFitScaleChanged: orbitCanvas.requestPaint()
 
     function tr(key, fallback) {
         return ctx ? ctx.t(key, fallback) : (fallback !== undefined ? fallback : key);
@@ -155,16 +172,28 @@ Popup {
         introAnim.restart();
     }
 
+    property double _lastWeatherRefresh: 0
+    property bool _orbitPainted: false
+    property string _calGridKey: ""
+
     onVisibleChanged: {
         if (visible) {
             forceActiveFocus();
             focusTimer.restart();
             window.currentTime = new Date();
             updateCalendarGrid();
-            if (window.main) window.main.refreshWeather(false);
-            orbitCanvas.requestPaint();
+            let now = Date.now();
+            if (window.main && (now - window._lastWeatherRefresh > 15000)) {
+                window._lastWeatherRefresh = now;
+                window.main.refreshWeather(false);
+            }
+            if (!window._orbitPainted) {
+                window._orbitPainted = true;
+                orbitCanvas.requestPaint();
+            }
             resetAndPlayIntro();
         } else {
+            focusTimer.stop();
             if (window.main) window.main.noteClosing();
             introAnim.stop();
             exitAnim.stop();
@@ -453,6 +482,10 @@ Popup {
         let actualToday = new Date();
         let isRealCurrentMonth = (actualToday.getMonth() === targetMonth && actualToday.getFullYear() === targetYear);
         let todayDate = actualToday.getDate();
+
+        let gridKey = targetYear + "-" + targetMonth + "-" + (isRealCurrentMonth ? todayDate : 0) + "-" + Shell.I18n.qtLocaleName;
+        if (gridKey === window._calGridKey && calendarModel.count > 0) return;
+        window._calGridKey = gridKey;
 
         let monthLoc = Qt.locale(Shell.I18n.qtLocaleName);
         let monthName = monthLoc.standaloneMonthName(d.getMonth(), Locale.LongFormat);
@@ -1151,7 +1184,7 @@ Popup {
 
                                 buttonIcon: index === 0 ? "" : index === 1 ? "" : index === 2 ? "" : ""
                                 buttonText: (forecast && !window.isOffline) ? (
-                                    index === 0 ? forecast.wind + (window.weatherUnit === "imperial" ? "mph" : "m/s") :
+                                    index === 0 ? forecast.wind + " " + (window.weatherUnit === "imperial" ? "mph" : "km/h") :
                                     index === 1 ? forecast.humidity + "%" :
                                     index === 2 ? forecast.pop + "%" :
                                     forecast.feels_like + "°"
