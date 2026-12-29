@@ -38,6 +38,8 @@ Popup {
 
     readonly property var main: ctx ? ctx.main : null
     readonly property var theme: ctx ? ctx.theme : Shell.ThemeBackend
+    readonly property bool liquidGlass: Shell.ThemeBackend ? Boolean(Shell.ThemeBackend.liquidGlass) : false
+    readonly property real panelOpacity: (Shell.ThemeBackend && Shell.ThemeBackend.elementOpacity !== undefined) ? Shell.ThemeBackend.elementOpacity : 1.0
     readonly property bool animEnabled: main ? main.animateOrbit : true
 
     readonly property string uiFont: theme && theme.fontFamily ? theme.fontFamily : "sans-serif"
@@ -241,7 +243,14 @@ Popup {
                 NumberAnimation { target: window; property: "introWeather"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuint }
             }
         }
-        ScriptAction { script: window.startupComplete = true }
+        ScriptAction {
+            script: {
+                window.startupComplete = true;
+                if (typeof bgBlur !== "undefined" && bgBlur && typeof bgBlur.pokeTrack === "function") {
+                    bgBlur.pokeTrack();
+                }
+            }
+        }
     }
 
     SequentialAnimation {
@@ -536,12 +545,27 @@ Popup {
         opacity: introMain
 
         Rectangle {
+            id: innerBg
             anchors.fill: parent
             radius: window.cornerRadius
-            color: Qt.alpha(window.base, window.theme && window.theme.elementOpacity !== undefined ? window.theme.elementOpacity : 1.0)
+            color: Qt.alpha(window.base, window.panelOpacity)
             border.color: window.surface0
-            border.width: 1
-            clip: true
+            border.width: (window.liquidGlass || window.panelOpacity < 0.999) ? 0 : 1
+            readonly property Item glassBackdropItem: bgBlur
+
+            WallpaperBlur {
+                id: bgBlur
+                z: -1
+                anchors.fill: parent
+                radius: parent.radius
+                surfaceEnabled: window.visible
+            }
+
+            // Clipped ambient glows (only active when solid opaque so blur/glass stays crisp)
+            Item {
+                anchors.fill: parent
+                clip: true
+                visible: !window.liquidGlass && window.panelOpacity >= 0.999
 
             Rectangle {
                 width: parent.width * 0.5; height: width; radius: width / 2
@@ -554,13 +578,13 @@ Popup {
                 transform: Translate {
                     SequentialAnimation on x {
                         loops: Animation.Infinite
-                        running: window.visible && window.animEnabled
+                        running: window.visible && window.animEnabled && !window.liquidGlass && window.panelOpacity >= 0.999
                         NumberAnimation { from: window.s(350); to: -window.s(350); duration: 30000; easing.type: Easing.InOutSine }
                         NumberAnimation { from: -window.s(350); to: window.s(350); duration: 30000; easing.type: Easing.InOutSine }
                     }
                     SequentialAnimation on y {
                         loops: Animation.Infinite
-                        running: window.visible && window.animEnabled
+                        running: window.visible && window.animEnabled && !window.liquidGlass && window.panelOpacity >= 0.999
                         NumberAnimation { from: 0; to: window.s(200); duration: 15000; easing.type: Easing.OutSine }
                         NumberAnimation { from: window.s(200); to: -window.s(200); duration: 30000; easing.type: Easing.InOutSine }
                         NumberAnimation { from: -window.s(200); to: 0; duration: 15000; easing.type: Easing.InSine }
@@ -579,14 +603,14 @@ Popup {
                 transform: Translate {
                     SequentialAnimation on x {
                         loops: Animation.Infinite
-                        running: window.visible && window.animEnabled
+                        running: window.visible && window.animEnabled && !window.liquidGlass && window.panelOpacity >= 0.999
                         NumberAnimation { from: 0; to: -window.s(300); duration: 18750; easing.type: Easing.OutSine }
                         NumberAnimation { from: -window.s(300); to: window.s(300); duration: 37500; easing.type: Easing.InOutSine }
                         NumberAnimation { from: window.s(300); to: 0; duration: 18750; easing.type: Easing.InSine }
                     }
                     SequentialAnimation on y {
                         loops: Animation.Infinite
-                        running: window.visible && window.animEnabled
+                        running: window.visible && window.animEnabled && !window.liquidGlass && window.panelOpacity >= 0.999
                         NumberAnimation { from: -window.s(250); to: window.s(250); duration: 37500; easing.type: Easing.InOutSine }
                         NumberAnimation { from: window.s(250); to: -window.s(250); duration: 37500; easing.type: Easing.InOutSine }
                     }
@@ -604,18 +628,19 @@ Popup {
                 transform: Translate {
                     SequentialAnimation on x {
                         loops: Animation.Infinite
-                        running: window.visible && window.animEnabled
+                        running: window.visible && window.animEnabled && !window.liquidGlass && window.panelOpacity >= 0.999
                         NumberAnimation { from: window.s(400); to: -window.s(400); duration: 25000; easing.type: Easing.InOutSine }
                         NumberAnimation { from: -window.s(400); to: window.s(400); duration: 25000; easing.type: Easing.InOutSine }
                     }
                     SequentialAnimation on y {
                         loops: Animation.Infinite
-                        running: window.visible && window.animEnabled
+                        running: window.visible && window.animEnabled && !window.liquidGlass && window.panelOpacity >= 0.999
                         NumberAnimation { from: 0; to: -window.s(350); duration: 12500; easing.type: Easing.OutSine }
                         NumberAnimation { from: -window.s(350); to: window.s(350); duration: 25000; easing.type: Easing.InOutSine }
                         NumberAnimation { from: window.s(350); to: 0; duration: 12500; easing.type: Easing.InSine }
                     }
                 }
+            }
             }
 
             Item {
@@ -828,14 +853,31 @@ Popup {
                             height: window.s(86)
 
                             Rectangle {
+                                id: hourPillRect
+                                readonly property bool glassActive: hourGlassLoader.item !== null && hourGlassLoader.item.active
                                 anchors.fill: parent
                                 radius: Math.min(window.s(26), window.cornerRadius * 1.75)
-                                color: isHighlighted ? window.textAccent : (hrMa.containsMouse ? Qt.lighter(window.surface0, 1.12) : window.surface0)
+                                color: glassActive ? "transparent" : (isHighlighted ? window.textAccent : (hrMa.containsMouse ? Qt.lighter(window.surface0, 1.12) : window.surface0))
                                 border.color: isHighlighted ? Qt.lighter(window.textAccent, 1.1) : (hrMa.containsMouse ? Qt.alpha(window.surface2, 0.9) : Qt.alpha(window.surface1, 0.6))
-                                border.width: 1
+                                border.width: glassActive ? 0 : 1
 
                                 Behavior on color { ColorAnimation { duration: 180 } }
                                 Behavior on border.color { ColorAnimation { duration: 180 } }
+
+                                Loader {
+                                    id: hourGlassLoader
+                                    anchors.fill: parent
+                                    active: window.liquidGlass
+                                    sourceComponent: Component {
+                                        GlassFill {
+                                            anchors.fill: parent
+                                            radius: hourPillRect.radius
+                                            tintColor: isHighlighted ? window.textAccent : window.surface0
+                                            tintAmount: isHighlighted ? 0.52 : 0.25
+                                            press: hrMa.pressed ? 0.7 : (hrMa.containsMouse ? 0.25 : 0)
+                                        }
+                                    }
+                                }
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
@@ -847,7 +889,7 @@ Popup {
                                         font.family: window.uiFont
                                         font.weight: Font.Bold
                                         font.pixelSize: window.s(11.5)
-                                        color: isHighlighted ? window.base : (hrMa.containsMouse ? window.text : window.overlay1)
+                                        color: (isHighlighted && !hourPillRect.glassActive) ? window.base : ((hrMa.containsMouse || isHighlighted) ? window.text : window.overlay1)
                                         Behavior on color { ColorAnimation { duration: 180 } }
                                     }
 
@@ -856,7 +898,7 @@ Popup {
                                         text: modelData ? (modelData.icon || (window.activeForecast ? window.activeForecast.icon : "")) : ""
                                         font.family: window.iconFont
                                         font.pixelSize: window.s(16.5)
-                                        color: isHighlighted ? window.base : (modelData ? (modelData.hex || window.text) : window.text)
+                                        color: (isHighlighted && !hourPillRect.glassActive) ? window.base : (modelData ? (modelData.hex || window.text) : window.text)
                                     }
 
                                     Text {
@@ -865,7 +907,7 @@ Popup {
                                         font.family: window.uiFont
                                         font.weight: Font.Black
                                         font.pixelSize: window.s(12.5)
-                                        color: isHighlighted ? window.base : window.text
+                                        color: (isHighlighted && !hourPillRect.glassActive) ? window.base : window.text
                                     }
                                 }
                             }
@@ -882,14 +924,22 @@ Popup {
                 anchors.leftMargin: window.s(40)
                 width: window.s(310)
                 height: window.s(350)
-                color: Qt.alpha(window.surface0, 0.2)
+                color: calendarGlass.active ? "transparent" : Qt.alpha(window.surface0, 0.2)
                 radius: window.cornerRadius
                 border.color: Qt.alpha(window.surface1, 0.4)
-                border.width: 1
+                border.width: calendarGlass.active ? 0 : 1
                 z: 10
 
                 opacity: introCalendar
                 transform: Translate { x: -window.s(40) * (1.0 - introCalendar) }
+
+                GlassFill {
+                    id: calendarGlass
+                    anchors.fill: parent
+                    radius: parent.radius
+                    tintColor: window.surface0
+                    tintAmount: 0.25
+                }
 
                 HoverHandler { id: calHover }
 
@@ -1010,16 +1060,32 @@ Popup {
                         Repeater {
                             model: calendarModel
                             Rectangle {
+                                id: dayCellRect
                                 required property string dayNum
                                 required property bool isCurrentMonth
                                 required property bool isToday
+                                readonly property bool glassActive: dayGlassLoader.item !== null && dayGlassLoader.item.active
 
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 Layout.preferredWidth: 1
                                 Layout.preferredHeight: 1
                                 radius: window.s(5)
-                                color: isToday ? window.textAccent : "transparent"
+                                color: glassActive ? "transparent" : (isToday ? window.textAccent : "transparent")
+
+                                Loader {
+                                    id: dayGlassLoader
+                                    anchors.fill: parent
+                                    active: window.liquidGlass && dayCellRect.isToday
+                                    sourceComponent: Component {
+                                        GlassFill {
+                                            anchors.fill: parent
+                                            radius: dayCellRect.radius
+                                            tintColor: window.textAccent
+                                            tintAmount: 0.65
+                                        }
+                                    }
+                                }
 
                                 Text {
                                     anchors.centerIn: parent
@@ -1027,7 +1093,7 @@ Popup {
                                     font.family: window.uiFont
                                     font.weight: Font.Bold
                                     font.pixelSize: window.s(11.5)
-                                    color: isToday ? window.base : (isCurrentMonth ? window.text : window.surface0)
+                                    color: (isToday && !dayCellRect.glassActive) ? window.base : (isCurrentMonth ? window.text : window.subtext0)
                                 }
                             }
                         }
